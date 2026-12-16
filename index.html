@@ -434,7 +434,7 @@
 
     <p>Olá! Seja bem-vindo(a)!</p>
 
-    <p>Você foi convidado(a) para participar da etapa prévia de um estudo sobre convicção conduzido pelo <strong>Prof. Dr. Paulo Roberto dos Santos Ferreira</strong>.</p>
+    <p>Você foi convidado(a) para participar da etapa prévia de um estudo sobre convicção conduzido pelo <strong>Prof. Dr. Paulo Roberto dos Santos Ferreira</strong> e pela <strong>Me. Hellen Marinho Amorim</strong>.</p>
 
     <p>Seu papel como avaliador(a) independente é fundamental para garantir a qualidade dos estímulos experimentais que serão utilizados na pesquisa principal.</p>
 
@@ -510,8 +510,6 @@
         <button class="option-btn" id="opt-disgust" onclick="selectEmotion('disgust')"><span class="emoji">🤢</span>Nojo</button>
         <button class="option-btn" id="opt-neutral" onclick="selectEmotion('neutral')"><span class="emoji">😐</span>Nenhuma emoção</button>
       </div>
-
-      <p class="validation-msg" id="validation-msg">⚠ Por favor, selecione uma opção antes de continuar.</p>
 
       <div class="nav-row">
         <button class="btn-primary" id="btn-next" onclick="nextItem()">Próximo →</button>
@@ -624,6 +622,7 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwJhnXkvv9PlqlCYLpmH
 // ═══════════════════════════════════════════════════
 let shuffledPropositions = [];
 let currentIndex = 0;
+let shownAt = 0;
 let responses = {};
 
 // ═══════════════════════════════════════════════════
@@ -641,6 +640,7 @@ function shuffle(arr) {
 function showScreen(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
 }
 
 // ═══════════════════════════════════════════════════
@@ -658,12 +658,13 @@ function renderItem() {
   const prop  = shuffledPropositions[currentIndex];
   const total = shuffledPropositions.length;
   const pct   = Math.round((currentIndex / total) * 100);
+  shownAt = performance.now();
+  window.scrollTo(0, 0);
 
   document.getElementById('progress-label').textContent  = `Item ${currentIndex + 1} de ${total}`;
   document.getElementById('progress-fill').style.width   = pct + '%';
   document.getElementById('item-counter').textContent    = `Item ${currentIndex + 1} de ${total}`;
   document.getElementById('proposition-text').textContent = prop.text;
-  document.getElementById('validation-msg').classList.remove('visible');
 
   // reset button states
   ['joy','sadness','fear','anger','disgust','neutral'].forEach(e => {
@@ -682,20 +683,27 @@ function renderItem() {
 
 function selectEmotion(emotion) {
   const prop = shuffledPropositions[currentIndex];
-  responses[prop.code] = emotion;
 
+  // clicar na opção já selecionada desmarca
+  if (responses[prop.code] === emotion) {
+    responses[prop.code] = undefined;
+    document.getElementById('opt-' + emotion).className = 'option-btn';
+    return;
+  }
+
+  responses[prop.code] = emotion;
   ['joy','sadness','fear','anger','disgust','neutral'].forEach(e => {
     document.getElementById('opt-' + e).className = 'option-btn';
   });
   document.getElementById('opt-' + emotion).classList.add('selected-' + emotion);
-  document.getElementById('validation-msg').classList.remove('visible');
 }
 
 function nextItem() {
   const prop = shuffledPropositions[currentIndex];
-  if (!responses[prop.code]) {
-    document.getElementById('validation-msg').classList.add('visible');
-    return;
+  // ignora duplo clique acidental
+  if (!responses[prop.code] && performance.now() - shownAt < 500) return;
+  if (responses[prop.code] === undefined) {
+    responses[prop.code] = "";
   }
   if (currentIndex < shuffledPropositions.length - 1) {
     currentIndex++;
@@ -716,8 +724,8 @@ function showResults() {
 
   const sc = document.getElementById('summary-cards');
   sc.innerHTML = `
-    <div class="summary-card"><div class="num">${shuffledPropositions.length}</div><div class="desc">Proposições avaliadas</div></div>
-    <div class="summary-card"><div class="num">${Object.values(responses).filter(v => v !== 'neutral').length}</div><div class="desc">Classificadas como emocionais</div></div>
+    <div class="summary-card"><div class="num">${Object.values(responses).filter(Boolean).length}</div><div class="desc">Proposições avaliadas</div></div>
+    <div class="summary-card"><div class="num">${Object.values(responses).filter(v => v && v !== 'neutral').length}</div><div class="desc">Classificadas como emocionais</div></div>
     <div class="summary-card"><div class="num">${counts.neutral}</div><div class="desc">Classificadas como neutras</div></div>
   `;
 
